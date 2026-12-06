@@ -1,0 +1,636 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bird Fly Game</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 15px;
+    text-align: center;
+    font-family: Arial, sans-serif;
+    background: linear-gradient(#b8edff, #e8faff);
+    color: #174b75;
+}
+
+h1 {
+    margin: 10px 0;
+    font-size: 32px;
+}
+
+.subtitle {
+    margin: 5px 0 15px;
+}
+
+.game-container {
+    width: min(100%, 460px);
+    margin: auto;
+    padding: 12px;
+    background: white;
+    border-radius: 18px;
+    box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+}
+
+canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 3px solid #27613b;
+    border-radius: 12px;
+    background: #83dafa;
+    touch-action: manipulation;
+}
+
+.score-board {
+    display: flex;
+    justify-content: space-around;
+    gap: 10px;
+    margin: 12px 0;
+    font-size: 18px;
+    font-weight: bold;
+}
+
+button {
+    border: none;
+    border-radius: 10px;
+    padding: 12px 28px;
+    margin: 5px;
+    font-size: 17px;
+    font-weight: bold;
+    color: white;
+    background: #ff9100;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #e47700;
+}
+
+.instructions {
+    font-size: 14px;
+    line-height: 1.6;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🐦 BIRD FLY GAME 🐦</h1>
+<p class="subtitle">Fly through the pipes and make the highest score!</p>
+
+<div class="game-container">
+
+    <div class="score-board">
+        <span id="score">Score: 0</span>
+        <span id="best">Best: 0</span>
+    </div>
+
+    <canvas id="gameCanvas" width="420" height="600"></canvas>
+
+    <button id="startBtn">START GAME</button>
+
+    <p class="instructions">
+        Press SPACE or ↑ to fly.<br>
+        You can also click or tap the game screen.
+    </p>
+
+</div>
+
+<script>
+
+// =====================================
+// 1. GET CANVAS AND GAME ELEMENTS
+// =====================================
+
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+const scoreText = document.getElementById("score");
+const bestText = document.getElementById("best");
+const startBtn = document.getElementById("startBtn");
+
+const WIDTH = canvas.width;
+const HEIGHT = canvas.height;
+const GROUND_HEIGHT = 55;
+const GROUND_Y = HEIGHT - GROUND_HEIGHT;
+
+// =====================================
+// 2. GAME VARIABLES
+// =====================================
+
+let bird;
+let pipes = [];
+
+let score = 0;
+let bestScore = 0;
+
+let gameState = "ready";
+
+let gravity = 1400;
+let jumpStrength = -450;
+
+let pipeSpeed = 185;
+let pipeWidth = 65;
+let pipeGap = 165;
+
+let pipeTimer = 0;
+let lastTime = 0;
+let cloudOffset = 0;
+
+// =====================================
+// 3. INITIALIZE THE BIRD
+// =====================================
+
+function createBird() {
+
+    bird = {
+        x: 95,
+        y: 280,
+        radius: 16,
+        velocity: 0
+    };
+
+}
+
+// =====================================
+// 4. START OR RESTART THE GAME
+// =====================================
+
+function startGame() {
+
+    score = 0;
+    pipes = [];
+
+    pipeTimer = 0.8;
+
+    createBird();
+
+    gameState = "playing";
+
+    scoreText.innerText = "Score: 0";
+
+    startBtn.innerText = "RESTART";
+}
+
+// =====================================
+// 5. BIRD JUMP FUNCTION
+// =====================================
+
+function birdJump() {
+
+    if (gameState === "ready") {
+        startGame();
+    }
+
+    if (gameState === "playing") {
+        bird.velocity = jumpStrength;
+    }
+
+}
+
+// =====================================
+// 6. KEYBOARD CONTROLS
+// =====================================
+
+document.addEventListener("keydown", function(event) {
+
+    if (event.code === "Space" || event.code === "ArrowUp") {
+
+        event.preventDefault();
+
+        if (!event.repeat) {
+            birdJump();
+        }
+    }
+
+});
+
+// =====================================
+// 7. MOUSE AND TOUCH CONTROLS
+// =====================================
+
+canvas.addEventListener("pointerdown", function() {
+    birdJump();
+});
+
+// =====================================
+// 8. START BUTTON
+// =====================================
+
+startBtn.addEventListener("click", function() {
+    startGame();
+});
+
+// =====================================
+// 9. DRAW BACKGROUND
+// =====================================
+
+function drawBackground() {
+
+    // Sky
+    let sky = ctx.createLinearGradient(0, 0, 0, HEIGHT);
+
+    sky.addColorStop(0, "#62c9f5");
+    sky.addColorStop(1, "#d4f4ff");
+
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    // Clouds
+    drawCloud(65 - cloudOffset, 100);
+    drawCloud(265 - cloudOffset, 190);
+    drawCloud(430 - cloudOffset, 75);
+
+    // Move clouds
+    cloudOffset += 0.25;
+
+    if (cloudOffset > 450) {
+        cloudOffset = 0;
+    }
+
+    // Ground grass
+    ctx.fillStyle = "#75c943";
+    ctx.fillRect(0, GROUND_Y, WIDTH, 15);
+
+    // Ground
+    ctx.fillStyle = "#d9aa68";
+    ctx.fillRect(0, GROUND_Y + 15, WIDTH, GROUND_HEIGHT - 15);
+
+    // Ground lines
+    ctx.strokeStyle = "#bd874c";
+    ctx.lineWidth = 2;
+
+    for (let x = 0; x < WIDTH; x += 35) {
+        ctx.beginPath();
+        ctx.moveTo(x, GROUND_Y + 20);
+        ctx.lineTo(x + 18, HEIGHT);
+        ctx.stroke();
+    }
+
+}
+
+// =====================================
+// 10. DRAW CLOUDS
+// =====================================
+
+function drawCloud(x, y) {
+
+    ctx.fillStyle = "white";
+
+    ctx.beginPath();
+
+    ctx.arc(x, y, 18, 0, Math.PI * 2);
+    ctx.arc(x + 22, y - 10, 23, 0, Math.PI * 2);
+    ctx.arc(x + 45, y, 18, 0, Math.PI * 2);
+
+    ctx.fill();
+
+}
+
+// =====================================
+// 11. DRAW THE BIRD
+// =====================================
+
+function drawBird() {
+
+    if (!bird) return;
+
+    ctx.save();
+
+    ctx.translate(bird.x, bird.y);
+
+    // Bird rotation
+    let angle = Math.max(-0.5, Math.min(0.7, bird.velocity / 800));
+
+    ctx.rotate(angle);
+
+    // Bird body
+    ctx.fillStyle = "#ffdf32";
+
+    ctx.beginPath();
+    ctx.arc(0, 0, bird.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Bird wing
+    ctx.fillStyle = "#f6a623";
+
+    ctx.beginPath();
+    ctx.ellipse(-5, 5, 10, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Eye white
+    ctx.fillStyle = "white";
+
+    ctx.beginPath();
+    ctx.arc(7, -7, 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Eye black
+    ctx.fillStyle = "black";
+
+    ctx.beginPath();
+    ctx.arc(9, -7, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Beak
+    ctx.fillStyle = "#ff7600";
+
+    ctx.beginPath();
+    ctx.moveTo(13, 0);
+    ctx.lineTo(27, 5);
+    ctx.lineTo(13, 10);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+
+}
+
+// =====================================
+// 12. CREATE RANDOM PIPES
+// =====================================
+
+function createPipe() {
+
+    const center = 185 + Math.random() * 180;
+
+    pipes.push({
+
+        x: WIDTH,
+
+        topHeight: center - pipeGap / 2,
+
+        bottomY: center + pipeGap / 2,
+
+        passed: false
+
+    });
+
+}
+
+// =====================================
+// 13. DRAW GREEN PIPES
+// =====================================
+
+function drawPipes() {
+
+    pipes.forEach(pipe => {
+
+        ctx.fillStyle = "#249b36";
+        ctx.strokeStyle = "#176b25";
+        ctx.lineWidth = 3;
+
+        // Top pipe
+        ctx.fillRect(pipe.x, 0, pipeWidth, pipe.topHeight);
+
+        ctx.strokeRect(pipe.x, 0, pipeWidth, pipe.topHeight);
+
+        // Top pipe cap
+        ctx.fillRect(pipe.x - 5, pipe.topHeight - 20, pipeWidth + 10, 20);
+
+        ctx.strokeRect(pipe.x - 5, pipe.topHeight - 20, pipeWidth + 10, 20);
+
+        // Bottom pipe
+        ctx.fillRect(
+            pipe.x,
+            pipe.bottomY,
+            pipeWidth,
+            GROUND_Y - pipe.bottomY
+        );
+
+        ctx.strokeRect(
+            pipe.x,
+            pipe.bottomY,
+            pipeWidth,
+            GROUND_Y - pipe.bottomY
+        );
+
+        // Bottom pipe cap
+        ctx.fillRect(pipe.x - 5, pipe.bottomY, pipeWidth + 10, 20);
+
+        ctx.strokeRect(pipe.x - 5, pipe.bottomY, pipeWidth + 10, 20);
+
+    });
+
+}
+
+// =====================================
+// 14. COLLISION DETECTION
+// =====================================
+
+function checkCollision(pipe) {
+
+    let r = bird.radius;
+
+    // Hit top or ground
+    if (
+        bird.y - r <= 0 ||
+        bird.y + r >= GROUND_Y
+    ) {
+        return true;
+    }
+
+    // Check whether bird overlaps the pipe horizontally
+    let horizontalCollision =
+        bird.x + r > pipe.x &&
+        bird.x - r < pipe.x + pipeWidth;
+
+    // Check whether bird hits upper or lower pipe
+    let verticalCollision =
+        bird.y - r < pipe.topHeight ||
+        bird.y + r > pipe.bottomY;
+
+    return horizontalCollision && verticalCollision;
+
+}
+
+// =====================================
+// 15. GAME OVER
+// =====================================
+
+function gameOver() {
+
+    gameState = "over";
+
+    if (score > bestScore) {
+        bestScore = score;
+        bestText.innerText = "Best: " + bestScore;
+    }
+
+    startBtn.innerText = "PLAY AGAIN";
+
+}
+
+// =====================================
+// 16. UPDATE GAME LOGIC
+// =====================================
+
+function updateGame(delta) {
+
+    if (gameState !== "playing") return;
+
+    // Apply gravity
+    bird.velocity += gravity * delta;
+
+    // Move bird
+    bird.y += bird.velocity * delta;
+
+    // Pipe timer
+    pipeTimer -= delta;
+
+    if (pipeTimer <= 0) {
+        createPipe();
+        pipeTimer = 1.6;
+    }
+
+    // Move pipes
+    for (let i = 0; i < pipes.length; i++) {
+
+        let pipe = pipes[i];
+
+        pipe.x -= pipeSpeed * delta;
+
+        // Increase score after passing pipe
+        if (!pipe.passed && pipe.x + pipeWidth < bird.x) {
+
+            pipe.passed = true;
+
+            score++;
+
+            scoreText.innerText = "Score: " + score;
+
+        }
+
+        // Check collision
+        if (checkCollision(pipe)) {
+
+            gameOver();
+
+            break;
+        }
+
+    }
+
+    // Remove pipes that leave screen
+    pipes = pipes.filter(pipe => pipe.x > -pipeWidth - 10);
+
+}
+
+// =====================================
+// 17. DRAW SCORE ON SCREEN
+// =====================================
+
+function drawScore() {
+
+    ctx.fillStyle = "white";
+    ctx.strokeStyle = "#174b75";
+
+    ctx.lineWidth = 4;
+
+    ctx.font = "bold 32px Arial";
+
+    ctx.textAlign = "center";
+
+    ctx.strokeText(" " + score, WIDTH / 2, 55);
+
+    ctx.fillText(" " + score, WIDTH / 2, 55);
+
+}
+
+// =====================================
+// 18. DRAW MESSAGE BOX
+// =====================================
+
+function drawMessage(title, subtitle) {
+
+    ctx.fillStyle = "rgba(0,0,0,0.65)";
+
+    ctx.fillRect(25, 220, WIDTH - 50, 140);
+
+    ctx.fillStyle = "white";
+
+    ctx.textAlign = "center";
+
+    ctx.font = "bold 30px Arial";
+
+    ctx.fillText(title, WIDTH / 2, 270);
+
+    ctx.font = "17px Arial";
+
+    ctx.fillText(subtitle, WIDTH / 2, 310);
+
+}
+
+// =====================================
+// 19. MAIN GAME LOOP
+// =====================================
+
+function gameLoop(time) {
+
+    let delta = lastTime
+        ? Math.min((time - lastTime) / 1000, 0.03)
+        : 0;
+
+    lastTime = time;
+
+    // Update game
+    updateGame(delta);
+
+    // Draw background
+    drawBackground();
+
+    // Draw pipes
+    drawPipes();
+
+    // Draw bird
+    if (gameState === "ready" && bird) {
+        bird.y = 280 + Math.sin(time / 250) * 8;
+    }
+
+    drawBird();
+
+    drawScore();
+
+    // Start screen
+    if (gameState === "ready") {
+
+        drawMessage(
+            "BIRD FLY",
+            "Press START to play!"
+        );
+
+    }
+
+    // Game over screen
+    if (gameState === "over") {
+
+        drawMessage(
+            "GAME OVER!",
+            "Your Score: " + score
+        );
+
+    }
+
+    requestAnimationFrame(gameLoop);
+
+}
+
+// =====================================
+// 20. INITIALIZE GAME
+// =====================================
+
+createBird();
+
+requestAnimationFrame(gameLoop);
+
+</script>
+
+</body>
+</html>
